@@ -37,14 +37,17 @@
   }
   ui.h = h;
 
-  /** Read-only text in Properties that is also a Tab stop, so a screen reader reads it on focus. */
+  /**
+   * Read-only text in Properties that is also a Tab stop, so a screen reader reads it on focus.
+   * Give it plain text only: VoiceOver reads a focused element with several children as a group.
+   */
   function r(tag, attrs, ...kids) {
     return h(tag, { ...attrs, tabindex: 0, class: ((attrs && attrs.class || '') + ' readable').trim() }, ...kids);
   }
 
-  /** Label/value rows; each row is one Tab stop so its label is read with its value. */
+  /** Label/value rows, each one Tab stop read as "Label: value". */
   function facts(rows) {
-    return h('dl', { class: 'facts' }, rows.map(([k, v]) => r('div', {}, h('dt', {}, k), h('dd', {}, v))));
+    return h('div', { class: 'facts' }, rows.map(([k, v]) => r('p', {}, `${k}: ${v}`)));
   }
 
   function button(label, onClick, opts = {}) {
@@ -164,9 +167,9 @@
     const edit = (label, fn, session) => app.change(label, (d) => fn(SE.getComp(d, uid)), { keepProps: true, coalesce: session });
     const out = [r('h2', { id: 'propsHeading' }, `${c.ref} · ${def.label}`)];
     if (notes.length) {
-      out.push(r('div', { class: 'note-callout' },
-        h('strong', {}, `${notes.length} ${notes.length === 1 ? 'note' : 'notes'} attached`),
-        notes.map((n) => h('p', {}, n.text))));
+      out.push(h('div', { class: 'note-callout' },
+        r('p', { class: 'note-count' }, `${notes.length} ${notes.length === 1 ? 'note' : 'notes'} attached`),
+        notes.map((n) => r('p', {}, n.text))));
     }
     if (def.power) {
       // A power symbol's net name (GND, VCC) is fixed.

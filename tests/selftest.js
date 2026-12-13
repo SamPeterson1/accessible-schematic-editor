@@ -376,12 +376,17 @@
       const r1 = comp('R1');
       app.select([{ kind: 'comp', uid: r1.uid }]);
       check('heading is a Tab stop', stop($('#propsHeading')));
-      check('the attached note is a Tab stop', stop($('#props .note-callout')) && /3 mA/.test($('#props .note-callout').textContent));
+      const noteStops = [...document.querySelectorAll('#props .note-callout p')];
+      check('the note count and each note are Tab stops', noteStops.length === 2 && noteStops.every(stop)
+        && noteStops[0].textContent === '1 note attached' && /3 mA/.test(noteStops[1].textContent), noteStops.map((p) => p.textContent).join('|'));
+      const plain = () => [...document.querySelectorAll('#props [tabindex="0"]')].every((el) => !el.children.length);
+      check('each Tab stop holds plain text only, so VoiceOver does not read it as a group', plain());
       const pins = [...document.querySelectorAll('#props .props-list li')];
       check('each pin is a Tab stop', pins.length === 2 && pins.every(stop), pins.length);
       app.select([{ kind: 'pin', key: SE.pinKey(r1.uid, SE.sortedPins(r1)[0].num) }]);
-      const rows = [...document.querySelectorAll('#props dl.facts > div')];
-      check('pin facts are Tab stops, one per label and value', rows.length === 5 && rows.every(stop) && rows.some((d) => /^Pin name/.test(d.textContent)), rows.length);
+      const rows = [...document.querySelectorAll('#props .facts p')];
+      check('pin facts are Tab stops, read as "Label: value"', rows.length === 5 && rows.every(stop) && rows.some((d) => /^Pin name: /.test(d.textContent)), rows.map((p) => p.textContent).join('|'));
+      check('pin Tab stops hold plain text only', plain());
       app.select([]);
       check('with nothing selected, Properties has no Tab stop', !$('#props [tabindex="0"]'));
     });
