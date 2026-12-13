@@ -1182,7 +1182,7 @@
       SE.announce(`Opened “${doc.name}”.`);
     } else {
       app.load(SE.demoDoc(), true);
-      SE.announce('Loaded the example project. Press ? for keyboard shortcuts.');
+      SE.announce('Loaded the example project.');
     }
   }
 
