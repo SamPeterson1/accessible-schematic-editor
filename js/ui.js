@@ -37,6 +37,16 @@
   }
   ui.h = h;
 
+  /** Read-only text in Properties that is also a Tab stop, so a screen reader reads it on focus. */
+  function r(tag, attrs, ...kids) {
+    return h(tag, { ...attrs, tabindex: 0, class: ((attrs && attrs.class || '') + ' readable').trim() }, ...kids);
+  }
+
+  /** Label/value rows; each row is one Tab stop so its label is read with its value. */
+  function facts(rows) {
+    return h('dl', { class: 'facts' }, rows.map(([k, v]) => r('div', {}, h('dt', {}, k), h('dd', {}, v))));
+  }
+
   function button(label, onClick, opts = {}) {
     const id = opts.id || 'act-' + label.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/-+$/, '');
     return h('button', { type: 'button', id, 'aria-keyshortcuts': opts.keys, onclick: onClick, disabled: opts.disabled },
@@ -93,10 +103,9 @@
 
   /* ---------- properties panel ---------- */
 
-  /** Focus the first text box in Properties, else its first button. Returns false if it has neither. */
+  /** Focus the first Tab stop in Properties (its heading). Returns false if it has none. */
   ui.focusProps = function () {
-    const root = $('#props');
-    const el = root.querySelector('input, textarea') || root.querySelector('button:not([disabled])');
+    const el = $('#props').querySelector('.readable, input, textarea, button:not([disabled])');
     if (el) el.focus();
     return !!el;
   };
@@ -116,8 +125,8 @@
     } else if (sel.length > 1) {
       const comps = sel.filter((r) => r.kind === 'comp');
       const pins = sel.filter((r) => r.kind === 'pin');
-      out.push(h('h2', { id: 'propsHeading' }, `${sel.length} items selected`),
-        h('ul', { class: 'props-list' }, sel.map((r) => h('li', {}, app.refLabel(r)))));
+      out.push(r('h2', { id: 'propsHeading' }, `${sel.length} items selected`),
+        h('ul', { class: 'props-list' }, sel.map((x) => r('li', {}, app.refLabel(x)))));
       const actions = [];
       if (pins.length === 2 && sel.length === 2) actions.push(button('Connect these pins', cmd.connect, { keys: 'C', kbd: 'C' }));
       if (comps.length) {
@@ -153,9 +162,9 @@
     const notes = SE.notesFor(doc, c.uid);
     const uid = c.uid;
     const edit = (label, fn, session) => app.change(label, (d) => fn(SE.getComp(d, uid)), { keepProps: true, coalesce: session });
-    const out = [h('h2', { id: 'propsHeading' }, `${c.ref} · ${def.label}`)];
+    const out = [r('h2', { id: 'propsHeading' }, `${c.ref} · ${def.label}`)];
     if (notes.length) {
-      out.push(h('div', { class: 'note-callout' },
+      out.push(r('div', { class: 'note-callout' },
         h('strong', {}, `${notes.length} ${notes.length === 1 ? 'note' : 'notes'} attached`),
         notes.map((n) => h('p', {}, n.text))));
     }
@@ -170,16 +179,16 @@
       { multiline: true, live: true }));
 
     if (!def.power) {
-      out.push(h('h3', {}, 'Pins'));
+      out.push(r('h3', {}, 'Pins'));
       out.push(h('ul', { class: 'props-list' }, SE.sortedPins(c).map((p) => {
         const key = SE.pinKey(c.uid, p.num);
         const net = nets.pinNet[key];
         const name = SE.pinName(c, p);
         const status = net.members.length > 1 ? `net ${SE.netLabel(net)}` : doc.noConnects.includes(key) ? 'no-connect' : 'not connected';
-        return h('li', {}, `${p.num}${name !== p.num ? ' ' + SE.spoken(name) : ''}: ${status}`);
+        return r('li', {}, `${p.num}${name !== p.num ? ' ' + SE.spoken(name) : ''}: ${status}`);
       })));
     }
-    out.push(h('p', { class: 'hint' }, `Rotation ${c.rot}°.`));
+    out.push(r('p', { class: 'hint' }, `Rotation ${c.rot}°.`));
     out.push(h('div', { class: 'actions' },
       button('Rotate', cmd.rotate, { keys: 'R', kbd: 'R' }),
       button('Add note', cmd.text, { keys: 'T', kbd: 'T' }),
@@ -201,15 +210,15 @@
     const wired = doc.wires.some((w) => w.a === key || w.b === key);
     const name = SE.pinName(c, p);
     return [
-      h('h2', { id: 'propsHeading' }, SE.pinLabel(doc, key)),
-      h('dl', { class: 'facts' },
-        h('dt', {}, 'Component'), h('dd', {}, SE.compSummary(c)),
-        h('dt', {}, 'Pin number'), h('dd', {}, num),
-        h('dt', {}, 'Pin name'), h('dd', {}, SE.spoken(name)),
-        h('dt', {}, 'Net'), h('dd', {}, others.length ? SE.netLabel(net) : 'none'),
-        h('dt', {}, 'Status'), h('dd', {}, others.length ? `connected to ${others.length} ${others.length === 1 ? 'pin' : 'pins'}` : nc ? 'marked no-connect' : 'not connected')),
-      h('h3', {}, 'Connected to'),
-      others.length ? h('ul', { class: 'props-list' }, others.map((o) => h('li', {}, SE.pinLabel(doc, o)))) : h('p', { class: 'hint' }, 'Nothing.'),
+      r('h2', { id: 'propsHeading' }, SE.pinLabel(doc, key)),
+      facts([
+        ['Component', SE.compSummary(c)],
+        ['Pin number', num],
+        ['Pin name', SE.spoken(name)],
+        ['Net', others.length ? SE.netLabel(net) : 'none'],
+        ['Status', others.length ? `connected to ${others.length} ${others.length === 1 ? 'pin' : 'pins'}` : nc ? 'marked no-connect' : 'not connected']]),
+      r('h3', {}, 'Connected to'),
+      others.length ? h('ul', { class: 'props-list' }, others.map((o) => r('li', {}, SE.pinLabel(doc, o)))) : r('p', { class: 'hint' }, 'Nothing.'),
       h('div', { class: 'actions' },
         button('Connect to…', cmd.connect, { keys: 'C', kbd: 'C' }),
         button(nc ? 'Remove no-connect' : 'Mark no-connect', cmd.noConnect, { id: 'act-noconnect', keys: 'Q', kbd: 'Q', disabled: others.length > 0 }),
@@ -222,11 +231,8 @@
     const { doc, nets } = app;
     const net = nets.pinNet[w.a];
     return [
-      h('h2', { id: 'propsHeading' }, 'Connection'),
-      h('dl', { class: 'facts' },
-        h('dt', {}, 'From'), h('dd', {}, SE.pinLabel(doc, w.a)),
-        h('dt', {}, 'To'), h('dd', {}, SE.pinLabel(doc, w.b)),
-        h('dt', {}, 'Net'), h('dd', {}, SE.netLabel(net))),
+      r('h2', { id: 'propsHeading' }, 'Connection'),
+      facts([['From', SE.pinLabel(doc, w.a)], ['To', SE.pinLabel(doc, w.b)], ['Net', SE.netLabel(net)]]),
       h('div', { class: 'actions' },
         button('Select whole net', () => app.select([{ kind: 'net', key: w.a }])),
         button('Delete connection', SE.cmd.delete, { keys: 'Delete', kbd: 'Del' })),
@@ -236,7 +242,7 @@
   function netProps(net) {
     const app = SE.app;
     const { doc, nets } = app;
-    const out = [h('h2', { id: 'propsHeading' }, net.name ? `Net ${net.name}` : 'Unnamed net')];
+    const out = [r('h2', { id: 'propsHeading' }, net.name ? `Net ${net.name}` : 'Unnamed net')];
     if (net.power) {
       // Named by its power symbols, whose names are fixed.
       out.push(...field('prop-netname', 'Net name', net.name, () => null, { readonly: true }));
@@ -250,8 +256,8 @@
         return null;
       }));
     }
-    out.push(h('h3', {}, `Pins (${net.members.length})`),
-      h('ul', { class: 'props-list' }, net.members.map((m) => h('li', {}, SE.pinLabel(doc, m)))),
+    out.push(r('h3', {}, `Pins (${net.members.length})`),
+      h('ul', { class: 'props-list' }, net.members.map((m) => r('li', {}, SE.pinLabel(doc, m)))),
       h('div', { class: 'actions' }, button('Delete all connections in net', SE.cmd.delete, { keys: 'Delete', kbd: 'Del', disabled: !net.wires.length })));
     return out;
   }
@@ -262,8 +268,8 @@
     const id = n.id;
     const linked = n.links.map((u) => SE.getComp(doc, u)).filter(Boolean).map((c) => c.ref);
     return [
-      h('h2', { id: 'propsHeading' }, n.kind === 'box' ? 'Text box' : 'Text note'),
-      h('p', { class: 'hint' }, linked.length ? `Linked to ${linked.join(', ')}.` : 'Not linked to any component.'),
+      r('h2', { id: 'propsHeading' }, n.kind === 'box' ? 'Text box' : 'Text note'),
+      r('p', { class: 'hint' }, linked.length ? `Linked to ${linked.join(', ')}.` : 'Not linked to any component.'),
       ...field('prop-note', 'Text', n.text, (v, s) => {
         if (!v.trim()) return 'A note cannot be empty; delete it instead.';
         app.change('edit note', (d) => { d.notes.find((x) => x.id === id).text = v; }, { keepProps: true, coalesce: s });

@@ -163,14 +163,13 @@
       check('Alt+Right moves to the canvas', act().id === 'canvasWrap', act().id);
       const ref = SE.getComp(app.doc, app.selection[0].uid).ref;
       alt('ArrowRight');
-      const firstBox = $('#props').querySelector('input, textarea');
-      check('Alt+Right moves to the first text box in Properties', firstBox && act() === firstBox, act().id);
+      check('Alt+Right moves to the Properties heading', act() === $('#propsHeading'), act().id);
       check('Alt+arrows did not pan the canvas', JSON.stringify(app.view) === view);
-      check('the Properties heading cannot take focus', !$('#propsHeading').hasAttribute('tabindex'));
+      check('the Properties heading is a Tab stop', $('#propsHeading').tabIndex === 0);
       check('the Properties panel is labelled by its heading', $('#propsHeading').textContent.startsWith(ref)
         && $('#props').getAttribute('aria-labelledby') === 'propsHeading', $('#propsHeading').textContent);
       alt('ArrowRight');
-      check('Alt+Right from a text field wraps round to the same Navigator item', act().dataset.key === first && app.selection.length === 1, act().dataset.key);
+      check('Alt+Right from Properties wraps round to the same Navigator item', act().dataset.key === first && app.selection.length === 1, act().dataset.key);
       alt('ArrowDown');
       check('Alt+Down in the Navigator does not move within the tree', act().dataset.key === first, act().dataset.key);
       alt('ArrowLeft');
@@ -224,7 +223,7 @@
       const lastBtn = [...$('#props').querySelectorAll('button')].pop();
       lastBtn.focus();
       key('Tab');
-      check('Tab on the last control in Properties wraps to its first', act() === $('#props').querySelector('input, textarea, button'), act().id);
+      check('Tab on the last control in Properties wraps to its heading', act() === $('#propsHeading'), act().id);
       key('Tab', { shiftKey: true });
       check('Shift+Tab on the first wraps to the last', act() === lastBtn, act().id);
       [...document.querySelectorAll(".toolbar button")].pop().focus();
@@ -370,6 +369,21 @@
       check('Ctrl+Alt+N, Ctrl+O, Ctrl+Shift+S', calls.join() === 'new,import,export', calls.join());
       check('no Shortcuts button in the toolbar', !document.querySelector('.toolbar [data-cmd="help"]'));
       check('file buttons advertise shortcuts', ['new', 'import', 'save', 'export'].every((c) => $(`[data-cmd="${c}"]`).getAttribute('aria-keyshortcuts')));
+    });
+
+    run('Properties text is reachable with Tab', () => {
+      const stop = (el) => el && el.tabIndex === 0;
+      const r1 = comp('R1');
+      app.select([{ kind: 'comp', uid: r1.uid }]);
+      check('heading is a Tab stop', stop($('#propsHeading')));
+      check('the attached note is a Tab stop', stop($('#props .note-callout')) && /3 mA/.test($('#props .note-callout').textContent));
+      const pins = [...document.querySelectorAll('#props .props-list li')];
+      check('each pin is a Tab stop', pins.length === 2 && pins.every(stop), pins.length);
+      app.select([{ kind: 'pin', key: SE.pinKey(r1.uid, SE.sortedPins(r1)[0].num) }]);
+      const rows = [...document.querySelectorAll('#props dl.facts > div')];
+      check('pin facts are Tab stops, one per label and value', rows.length === 5 && rows.every(stop) && rows.some((d) => /^Pin name/.test(d.textContent)), rows.length);
+      app.select([]);
+      check('with nothing selected, Properties has no Tab stop', !$('#props [tabindex="0"]'));
     });
 
     run('add component without placement', () => {
